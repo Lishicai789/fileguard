@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4) 包外清单（走另一条渠道发给对方，用于交叉核对）
     side = out.with_suffix(".MANIFEST.sha256")
-    side.write_text(manifest.read_text(encoding="utf-8"), encoding="utf-8")
+    side.write_bytes(manifest.read_bytes())
 
     zip_hash = hashlib.sha256(out.read_bytes()).hexdigest()
     print(f"已打包：{out}")

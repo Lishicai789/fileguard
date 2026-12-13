@@ -99,5 +99,6 @@ out = (TEMPLATE.replace("{{CHIPS}}", CHIPS_HTML)
        .replace("{{FAMS}}", str(len(GROUPS) + 1))
        .replace("{{PROBES}}", str(PROBES)))
 out = out.replace("{{FILES}}", str(FILE_COUNT))
-(ROOT / "项目介绍.html").write_text(out, encoding="utf-8")
+# 按字节写：Windows 的文本模式会把 \n 翻成 \r\n，仓库规范化后"仓库=磁盘"就不成立了
+(ROOT / "项目介绍.html").write_bytes(out.encode("utf-8"))
 print(f"已生成：{TOTAL_RULES} 条规则 / {TOTAL_EXTS} 个扩展名 / {len(GROUPS) + 1} 个家族 / 清单内 {FILE_COUNT} 个文件")

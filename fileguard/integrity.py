@@ -79,7 +79,9 @@ def write_manifest(root: Path, out: Path | None = None) -> tuple[int, int, Path,
         total += size
 
     target = out or (root / MANIFEST_NAME)
-    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # 写字节而不是 write_text：Windows 上文本模式会把 \n 翻成 \r\n，
+    # 同一份清单在 Win / Linux 上字节不同 → 指纹与"仓库=磁盘"的校验全废。
+    target.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     fingerprint = hashlib.sha256(target.read_bytes()).hexdigest()[:12]
     return len(rows), total, target, fingerprint
 
