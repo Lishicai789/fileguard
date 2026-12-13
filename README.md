@@ -191,11 +191,13 @@ python -m fileguard selfcheck --json      # 机器可读，给 agent 解析
 ```
 1. ✓ 完整性              51 个文件一致
 2. ✓ 闸门               结论：全部闸门正常
-3. ✓ 启动器编码            2 个 .bat 均为纯 ASCII
-4. ✓ 样本 _samples      11 个：正常2  空1  缺扩展名1  错配6  损坏1
-5. ✓ 样本 _samples_docs 15 个：正常9  错配5  损坏1
-6. ✓ 样本 _samples_more 48 个：正常44  错配4
-7. ✓ 样本 real          2 个：正常2
+3. ✓ 启动器              2 个 .bat 纯 ASCII；2 个 sh/command 均 LF+shebang
+4. ✓ 语法               37 个 .py 均可编译
+5. ✓ 样本 _samples      11 个：正常2  空1  缺扩展名1  错配6  损坏1
+6. ✓ 样本 _samples_docs 15 个：正常9  错配5  损坏1
+7. ✓ 样本 _samples_more 48 个：正常44  错配4
+8. ✓ 样本 real          3 个：正常3
+9. ✓ 文档对账             3 份文档 · 115 格式 / 51 文件 / 9 项自检
 结论：全部通过（9/9）
 ```
 
@@ -216,14 +218,12 @@ python -m fileguard selfcheck --json      # 机器可读，给 agent 解析
 python tests/make_samples.py         # 11 个图片样本
 python tests/make_doc_samples.py     # 15 个文档/表格样本（含手工拼的 OLE2）
 python tests/make_more_samples.py    # 48 个 A/B/C 档样本
-python -m fileguard scan tests/real  # 2 个真实样本（pub / mpp），必须全判 OK
+python -m fileguard scan tests/real  # 3 个文件（2 个第三方样本 + 许可说明），必须全判正常
 python tests/check_gates.py         # 四道闸门（依赖/目录/磁盘/人闸）必须全部会响
-python tests/check_gates.py         # 四道闸门必须全部会响
 python -m fileguard verify          # 只查完整性（改没改/少没少/多没多）
-python -m fileguard scan tests/_samples --deep
-python -m fileguard scan tests/_samples_docs --deep
-python -m fileguard scan tests/_samples_more      # 期望 30 正常 / 2 错配 / 14 认不出
-python -m fileguard scan tests/_samples_more      # 期望 44 正常 / 3 错配
+python -m fileguard scan tests/_samples --deep       # 期望 错配6 / 损坏1
+python -m fileguard scan tests/_samples_docs --deep  # 期望 错配5 / 损坏1
+python -m fileguard scan tests/_samples_more        # 期望 48 个：正常44 / 错配4
 ```
 
 加了新规则后跑一遍，不漏判、不误伤才算过关。

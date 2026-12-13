@@ -90,6 +90,43 @@ def measure(root: Path) -> Live:
                 exts=len(exts), files=len(integrity.collect_files(root)))
 
 
+def _block_issues(text: str) -> list[str]:
+    """代码块里的两类残渣：
+
+    1. 同一条命令出现两次、注释却不同 —— 通常是改期望值时只改了一处，
+       读者会不知道该信哪份（"30 正常"和"44 正常"并存这种）。
+    2. 自检示例里「结论（N/N）」与真正列出的编号行数不符 —— 加了新检查
+       却没把示例补全，读者会以为少跑了几项。
+    """
+    issues: list[str] = []
+    for block_no, block in enumerate(re.findall(r"```[^\n]*\n(.*?)```", text, flags=re.S), 1):
+        lines = block.splitlines()
+
+        # 1) 同一命令、不同注释
+        by_cmd: dict[str, set[str]] = {}
+        for line in lines:
+            raw = line.strip()
+            if len(raw) < 8:
+                continue
+            cmd, _, comment = raw.partition("#")
+            cmd = " ".join(cmd.split())
+            if cmd and comment.strip():
+                by_cmd.setdefault(cmd, set()).add(comment.strip())
+        for cmd, comments in by_cmd.items():
+            if len(comments) > 1:
+                issues.append(f"代码块 {block_no}：同一命令有两种不同期望/说明（{cmd[:40]}…）")
+
+        # 2) 自检示例：结论 N/N 与列出的编号行数
+        joined = "\n".join(lines)
+        m = re.search(r"结论：全部通过（(\d+)/(\d+)）", joined)
+        if m:
+            numbered = len([ln for ln in lines if re.match(r"^\s*\d+\.\s", ln)])
+            if numbered != int(m.group(1)):
+                issues.append(f"代码块 {block_no}：结论写 {m.group(1)}/{m.group(2)}，"
+                              f"实际只列了 {numbered} 项")
+    return issues
+
+
 def audit(root: Path, checks: int | None = None) -> Report:
     root = Path(root)
     rep = Report(live=measure(root), checks=checks)
@@ -121,6 +158,9 @@ def audit(root: Path, checks: int | None = None) -> Report:
                 if found and any(v != checks for v in found):
                     rep.issues.append(
                         f"{name}（{where}）：自检项数写成 {'/'.join(map(str, found))}，实际是 {checks}")
+
+        for dup in _block_issues(raw):   # 结构检查必须用原文（压平会吃掉换行）
+            rep.issues.append(f"{name}：{dup}")
 
         for word in STALE_WORDS:
             if word in raw:
