@@ -1,0 +1,43 @@
+真实样本说明
+============
+
+tests/ 下的 _samples* 都是程序生成的「合成样本」，用于回归。
+合成样本有个盲区：它能证明「代码认得出我造的字节」，不能证明「真实世界的文件长这样」。
+
+.mpp 与 .pub 这两条规则，是靠真文件验出来的 —— 而且真样本当场撞出一个合成样本永远
+撞不到的 bug：Publisher 里也有 CONTENTS 流，导致 .pub 一度被判成 Microsoft Works，
+并建议改名成 .wps。
+
+本地真实样本（tests/real/）
+--------------------------
+  testPUBLISHER.pub      64 KB   → 判定 Microsoft Publisher 出版物
+  testPROJECT2003.mpp   122 KB   → 判定 Microsoft Project 项目计划
+
+  两者均来自 Apache Tika 官方测试语料（Apache License 2.0），仅作回归验证用：
+  https://github.com/apache/tika
+  路径：
+  tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/
+  tika-parser-microsoft-module/src/test/resources/test-documents/
+
+  国内 raw.githubusercontent 常被墙，可用 jsDelivr 镜像：
+  https://cdn.jsdelivr.net/gh/apache/tika@main/<上面的路径>/testPUBLISHER.pub
+  https://cdn.jsdelivr.net/gh/apache/tika@main/<上面的路径>/testPROJECT2003.mpp
+
+另一个真实 .mpp（未随项目分发，需要时自取）
+------------------------------------------
+  https://github.com/gauravraghunand/Advanced-Project-Management_SWE-Regional-Conference-Planning
+  文件：APM MS Project PT 4 Thunderstrike-1.mpp（392 KB，更接近日常使用的 Project 文件）
+  镜像：https://cdn.jsdelivr.net/gh/gauravraghunand/Advanced-Project-Management_SWE-Regional-Conference-Planning@main/APM%20MS%20Project%20PT%204%20Thunderstrike-1.mpp
+
+验证结论（用 fileguard.ole 解析目录表）
+--------------------------------------
+  .mpp：TBkndTask / TBkndRsc / TBkndCal / TBkndAssn / TBkndCons / TBkndOutlCode
+        + CTable / CFilter / CReport / Props14 / Var2Data / FixedMeta
+        → 有 TBknd* 即判 mpp（0.98）；老版本退化为 Var2Data+Props+(CFilter|CTable|CV_iew)（0.85）
+  .pub：Quill / QuillSub（文本样式）+ Escher / EscherStm / EscherDelayStm（图形）+ Objects
+        → Quill 与 Escher 同时出现即判 pub（0.98）
+
+回归命令
+--------
+  python -m fileguard scan tests/real
+  期望：2 个文件全部 [OK]

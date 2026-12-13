@@ -1,0 +1,28 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# 每次生成的测试样本（跑 tests/make_*.py 会重建，不必入库）
+tests/_samples*/
+tests/_samples_docs/
+tests/_samples_more/
+
+# 第三方真实样本：Apache-2.0，体积 186KB，不入库
+# 需要时按 tests/真实样本说明.txt 里的地址自取，自检会自动跳过这一套
+tests/real/*.pub
+tests/real/*.mpp
+
+# 发布产物
+dist/
+
+# 改名流水与临时产物
+fileguard_改名流水_*.jsonl
+*.log
+
+# 编辑器 / 工作台
+.idea/
+.vscode/
+.workbuddy/

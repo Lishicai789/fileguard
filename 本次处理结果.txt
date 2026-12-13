@@ -1,0 +1,234 @@
+文件检查 · v0.3 本次处理结果
+────────────────────────────────────────────────
+【时效提示 · 2026-12-11 04:30】
+本文件记录的是 v0.3 那一轮的交付内容，作为历史留档，未改写。
+后续变化（看这一份就不用翻下面了）：
+  · v0.8 起，原「可选扩展包 · 大生态」的 38 条规则已**全部并入默认**
+    → 不再有 packs / enable / disable 这些命令，音视频、压缩包、3D 一律开箱可用
+  · 规则总数：77 → 115；扩展名：231 → 291
+  · .mpp / .pub 已用真实样本破案（见第八节，那条依然有效）
+  · 新增 selfcheck（一条命令跑 7 项自检）、verify（完整性）、三平台启动器
+下面正文里的「可选扩展包」相关内容已过期，仅作当时的决策记录阅读。
+────────────────────────────────────────────────
+生成时间：2026-12-11 00:40（GMT+8）
+处理范围：A、B 档全部实现并实测；C 档做成可选扩展包（默认关闭）；D 档不做。
+
+====================================================================
+一、结论一句话
+====================================================================
+
+A、B 两档已全部落地，并用自己造的样本跑通了；C 档做成「可选扩展包 · 大生态」，
+默认关闭，放进去就能跑、删掉就恢复；D 档按你的要求没做。
+凡是没验证到的地方，下面一律写「不知道」，不拿猜测冒充结论。
+
+====================================================================
+二、成功的部分（带数据）
+====================================================================
+
+1) 默认启用：77 条格式规则，覆盖 231 个扩展名（含 WPS 这类兼容别名）
+   图片 26 / 文档 35 / 表格 5 / 字体 6 / 设计 4 / 文本 1（文本规则覆盖 85 个扩展名）
+
+2) A 档新增 18 条规则（办公主力）
+   - WPS 三件套：.wps .wpt / .et .ett / .dps .dpt
+     → 和 Word/Excel/PPT 二进制同构，走「兼容扩展名」通道，判正常、不催改名
+   - Microsoft Works：.wps（内部 CONTENTS / MN0 流区分，与 WPS 分开报）
+   - Access：.mdb（Standard Jet DB）/ .accdb（Standard ACE DB）
+   - Visio：.vsd（OLE2 内部流）/ .vsdx .vssx .vstx（ZIP 内部 visio/document.xml）
+   - Microsoft Project：.mpp .mpt（内部 TBknd* 流族）★ 已用真实样本验证，见第八节
+   - Microsoft Publisher：.pub .pubx（内部 Quill + Escher 流族）★ 已用真实样本验证
+   - OneNote：.one .onetoc2（固定 GUID 文件头）
+   - XPS：.xps .oxps（ZIP 内部 FixedDocSeq.fdseq）
+   - Outlook 数据：.pst .ost（!BDN 文件头）
+   - 邮件：.eml .emlx（RFC822 头字段组合）；.oft 归入 msg 兼容
+   - 电子书：.mobi .azw .azw3 .prc（PalmDB 的 BOOKMOBI）/ .fb2 / .cbz
+   - 离线文档：.djvu .djv（AT&TFORM）/ .chm（ITSF）
+   - 苹果 iWork：.pages .numbers .key（ZIP 内 *.iwa 或 index.apxl）
+   - 知网文献：.caj .kdh .nh（CAJ\0 / KDH / HN / TEB / 0xC8 五种变体）
+   - 日历名片：.ics .ifb .ical / .vcf .vcard
+
+3) B 档新增 12 条规则
+   - 字体 6 条：.ttf .otf .ttc .otc .woff .woff2 .eot
+   - 设计 6 条：.ai（按 PDF/PS 内核识别，优先级高于 PDF，不会被劝着改成 .pdf）、
+     .ps .eps .epsi（PostScript）、.indd .indt（固定魔数）、.sketch（ZIP 内 document.json+meta.json）、
+     .xmind（ZIP 内 content.json/xml）、.enex（Evernote 导出）
+
+4) C 档可选扩展包「大生态」：38 条规则
+   音视频 19 / 压缩包与镜像 9 / 3D 与 CAD 10
+   默认不加载。启用：python -m fileguard packs enable 大生态
+   停用：python -m fileguard packs disable 大生态
+   也可以直接把「可选扩展包/大生态」文件夹拖进 packs/，重启即生效
+
+5) 实测数据（tests/make_more_samples.py 生成的 46 个样本）
+   - 未启用扩展包：30 正常 / 2 错配（故意造的）/ 14 认不出（就是 C 档样本，预期如此）
+   - 启用扩展包后：C 档 13 个样本全部命中（13/13）
+   - 故意造的冒名者全部被逮住：
+       PDF 改名成 .caj   → 报「实为 PDF，建议 .pdf」  ✔
+       TTF 改名成 .otf   → 报「实为 TrueType，建议 .ttf」 ✔
+       FLAC 改名成 .mp3  → 报「实为 FLAC，建议 .flac」（需启用扩展包）✔
+
+6) 真实目录实测（不含隐藏目录，默认策略）
+   - D:\AI工作区：1988 个文件，耗时 2.6 秒
+     正常 1946 / 张冠李戴 20 / 认不出 16 / 缺扩展名 1 / 空文件 4 / 内容损坏 1
+     20 个错配全部是真案（PPT 素材里把 PNG 存成 .jpg、把 JPEG 存成 .png 那批）
+   - C:\Windows\Fonts：521 个文件 → 327 认出具体字体格式 / 194 认不出 / 0 误判
+     （认不出的多是 .fon 点阵字体与 Type1，确实没有可靠魔数）
+
+7) 过程中修掉的 3 个真 bug（都是实测撞出来的，不是想出来的）
+   - Access 文件头切片多算 1 字节 → .mdb/.accdb 被误判成 TrueType 字体
+   - 知网 CAJ 的 0xC8 弱签名太松 → Chromium 的 .log 文件集体冤判成 CAJ
+   - .3ds 的「MM 开头」判据与 TIFF 大端撞车，且优先级更高，会吞掉大端 TIFF
+
+8) 新增一条安全默认值
+   扫描默认跳过点开头的隐藏目录（浏览器缓存、程序内部状态），
+   避免批量改名把软件弄坏；需要时加 --include-hidden 显式打开。
+
+====================================================================
+三、做了、但有明确限制（原因都写清楚）
+====================================================================
+
+- .pub（Publisher）：能认出「是 OLE2 复合文档」，但细分不出具体类型。
+  原因：目录流名没有公开、稳定的规范，且我手上仍然没有真实 .pub 样本，
+  硬猜会把整个 OLE2 家族搅乱。所以归入 OLE2 兜底，只说「是复合文档」，不冒充。
+  （.mpp 已经从这一条里解决了，见第八节）
+
+- 苹果 iWork：只判「是 Pages/Numbers/Keynote 之一」，不细分是哪一款。
+  原因：2013 之后的文件把对象拆进 Snappy 压缩的 .iwa 流，要细分必须解析对象类型表，
+  工程量远超收益。旧版（index.apxl / index.xml / index.numbers）能判准。
+
+- 知网 CAJ：CAJ\0 与 KDH 是 4 字节强签名，直接认；
+  HN / TEB / 0xC8 是 1~2 字节弱签名，必须扩展名也指向 .caj/.nh/.kdh 才认。
+  原因：不设这道门槛，Chromium 的 LevelDB .log（起手就是 0xC8）就会集体冤判。
+
+- 二进制 STL：没有魔数，靠「文件大小 = 84 + 面数 × 50」反推，置信度 0.95。
+  面数写错或文件被追加过尾巴就会失效——这是格式本身的天花板，不是实现偷懒。
+
+- EOT 字体：只能看版本字段 + 扩展名，置信度 0.6~0.9，比 TTF/OTF 低一档。
+
+- .caj 里的 TEB 加密变体：只能认脸（置信度 0.85），解密读正文做不到。
+
+====================================================================
+四、不知道的（如实说：不知道）
+====================================================================
+
+以下这些，我没有可靠样本或没有公开依据，**不知道就是不知道**，没有编造：
+
+1. ~~真实 .mpp 文件的内部流名叫什么~~ → **已解决**：真实样本解析完毕，规则上线。
+2. ~~.pub 文件内部结构如何区分~~ → **已解决**：Quill + Escher 流族，规则上线。
+   （还剩一条小的不知道：.pub 的语种/版本细分，暂时没做，也不影响"是不是 pub"的判断。）
+3. OneNote 加密段的正文能否解出 —— 只认得文件头，加密后能不能读，不知道。
+4. .afdesign（Affinity）/ .cdr（CorelDRAW）的可靠签名 —— 查不到稳定公开依据，不知道该怎么判，
+   因此没有收录，而不是「随便猜一个」。
+5. iWork 新版 .iwa 流的对象类型表细节 —— 只知道要解 Snappy + ArchiveInfo，
+   具体到「哪条消息代表 Numbers 表格」不知道。
+6. .caj 里 HN/C8 变体的图文混排重建 —— 知道原理（文本段 + JBIG/JPEG 页图），
+   但实际重建效果如何，没验证过，不知道。
+
+====================================================================
+五、没做的（D 档，附理由）
+====================================================================
+
+- 二进制 STL 之外的无魔数格式
+- .cdr（CorelDRAW）、微信 .dat、TEB 加密 CAJ
+- 各类「只能靠猜」的自定义二进制
+
+共同理由：没有可靠签名就只能靠猜。猜错一个扩展名，比不猜的代价大得多——
+误把正常文件改名，会让下游软件直接打不开。宁可报「认不出」，也不报一个假结论。
+
+====================================================================
+六、怎么复核（命令 + 期望结果）
+====================================================================
+
+# 1. 看默认支持了什么
+python -m fileguard formats
+
+# 2. 跑 A/B 档样本（46 个）
+python tests/make_more_samples.py
+python -m fileguard scan tests/_samples_more
+   期望：30 正常 / 2 错配 / 14 认不出（那 14 个是 C 档样本）
+
+# 3. 启用扩展包再跑一次，C 档 13 个应当全中
+python -m fileguard packs enable 大生态
+python -m fileguard scan tests/_samples_more
+   期望：43 正常 / 3 错配 / 0 认不出
+
+# 4. 关掉扩展包，恢复默认
+python -m fileguard packs disable 大生态
+
+# 5. 图片与文档的老样本仍然要全中
+python tests/make_samples.py && python tests/make_doc_samples.py
+python -m fileguard scan tests/_samples --deep
+python -m fileguard scan tests/_samples_docs --deep
+
+====================================================================
+七、明确不做的一件事（你的决定，已落进代码）
+====================================================================
+
+音视频 / 压缩包 / 3D 模型：**不做解码验证，只做签名校验。**
+
+已经落到工具行为里，不是口头承诺：
+  - 报告「说明」列逐条标注：只验签名，不做解码验证
+  - 加了 --deep 且目录里有这类文件时，汇总后会额外打一行全局提示
+    「音视频 / 压缩包 / 3D 模型只做签名校验，不作解码验证」
+
+为什么不做（这是取舍，不是欠债）：
+  解码验证要在包里塞 FFmpeg / 7-Zip / trimesh 这类重依赖，动辄几百 MB；
+  换来的信息只是「这个文件能不能正常播放/解压」，而用户真正要的是「它到底是什么格式」。
+  签名校验对「到底是什么」已经够用，对「能不能用」本来也不该由体检官负责。
+
+八、.mpp 与 .pub —— 两个都已破案
+====================================================================
+
+【验证方法】
+  直接抓真实文件回来，用项目自带的 OLE2 解析器把目录表读出来，看内部流名。
+  来源：Apache Tika 官方测试语料（Apache-2.0，公开可复现），共取了 4 个文件：
+      testPUBLISHER.pub      64 KB
+      testPROJECT2003.mpp   122 KB
+      testPROJECT2007.mpp   144 KB
+      另一个 392 KB 的真实 .mpp（GitHub 课程作业，更接近实际使用）
+
+【.mpp 的指纹】（三个不同来源、不同版本，结论一致）
+  TBkndTask / TBkndRsc / TBkndCal / TBkndAssn / TBkndCons / TBkndOutlCode
+  + CTable / CFilter / CReport / CDrawing / Props14 / Var2Data / FixedMeta
+  判定：有 TBknd* 流族 → 0.98；老版本若无 TBknd，则 Var2Data+Props+(CFilter|CTable|CV_iew) → 0.85
+  实测：2003 版、2007 版、真实作业文件，三个全部判对。
+
+【.pub 的指纹】（Apache Tika 的 testPUBLISHER.pub，16 个目录条目）
+  Quill / QuillSub（文本与样式）、Escher / EscherStm / EscherDelayStm（图形）、
+  Objects（嵌入对象）、Envelope（信封）、VBA
+  判定：Quill + Escher 同时出现 → 0.98；只有 QuillSub 或 EscherStm → 0.8
+
+【顺带修掉一个危险的误判】
+  Publisher 文件里也有一个 CONTENTS 流，而 Microsoft Works 的判据正是「有 CONTENTS」。
+  结果是：真 .pub 一度被判成「Works 文档」，并建议改名成 .wps——那会把好好的出版物改名成
+  打不开的格式。现已让 Works 判据先排除 Quill+Escher，并给 Publisher 更高优先级。
+  这个 bug 只有真实样本能撞出来，合成样本永远撞不到。
+
+【现在的结论】
+  .mpp / .pub 都能判准，且用真实样本验证过，不再是「不知道」。
+
+九、以后想自己找样本，去哪儿
+====================================================================
+
+1. Apache Tika 官方测试语料（这次成功的关键，最推荐）
+   https://github.com/apache/tika —— 路径：
+   tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/
+   tika-parser-microsoft-module/src/test/resources/test-documents/
+   里面有 .pub、.mpp、.one、.vsd 等一整套 Office 冷门格式样本。
+   国内直连 raw.githubusercontent 常被墙，可用镜像：
+   https://cdn.jsdelivr.net/gh/apache/tika@main/<上面的路径>
+
+2. Microsoft 官方模板站 templates.office.com —— 搜「Publisher 模板」。
+   官方出品最干净，但需要浏览器点下载。
+
+3. GitHub 上搜真实项目仓库（我刚才那个 392 KB 的 .mpp 就是课程作业）：
+   搜关键词「.mpp 项目计划」「Advanced Project Management mpp」之类。
+
+4. file-examples.com / filesamples.com —— 有 .pub 样本，但可能包了一层 zip。
+
+拿到样本后怎么用：
+  丢进任意目录，跑 python -m fileguard scan <目录>，先确认它是真货，再看判定对不对。
+
+────────────────────────────────────────────────
+现况（2026-12-13 补记，正文未改）：
+  51 个文件 / 115 个格式 / 116 条探测器 / 291 个扩展名 / 9 项自检全过；
+  发布包 dist/fileguard-0.9.zip（含包外清单）。

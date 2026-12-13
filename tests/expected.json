@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "说明": "小样本回归基准。规则合并扩展包后，音视频/压缩包/3D 也在默认管辖内。",
+    "字段": {
+      "files": "文件总数",
+      "deep": "是否用 --deep",
+      "verdicts": "各判定档位的数量（ok/rename/unknown/empty/noext/corrupt）"
+    },
+    "optional": "标了 optional 的套件缺失时记为跳过，不判失败（第三方样本不入库）",
+    "generator": "样本目录不存在时，自检会先跑这个脚本自动补齐（样本不入库）"
+  },
+  "suites": {
+    "_samples": {
+      "files": 11,
+      "deep": true,
+      "verdicts": {
+        "ok": 2,
+        "empty": 1,
+        "rename": 6,
+        "noext": 1,
+        "corrupt": 1
+      },
+      "generator": "make_samples.py"
+    },
+    "_samples_docs": {
+      "files": 15,
+      "deep": true,
+      "verdicts": {
+        "ok": 9,
+        "rename": 5,
+        "corrupt": 1
+      },
+      "generator": "make_doc_samples.py"
+    },
+    "_samples_more": {
+      "files": 48,
+      "deep": false,
+      "verdicts": {
+        "ok": 44,
+        "rename": 4
+      },
+      "generator": "make_more_samples.py"
+    },
+    "real": {
+      "files": 3,
+      "deep": false,
+      "verdicts": {
+        "ok": 3
+      },
+      "optional": true
+    }
+  }
+}
