@@ -189,16 +189,17 @@ python -m fileguard selfcheck --json      # 机器可读，给 agent 解析
 输出长这样（退出码 `0` 全过 / `1` 有问题 / `2` 环境不全）：
 
 ```
-1. ✓ 完整性              51 个文件一致
+1. ✓ 完整性              52 个文件一致
 2. ✓ 闸门               结论：全部闸门正常
 3. ✓ 启动器              2 个 .bat 纯 ASCII；2 个 sh/command 均 LF+shebang
 4. ✓ 语法               37 个 .py 均可编译
-5. ✓ 样本 _samples      11 个：正常2  空1  缺扩展名1  错配6  损坏1
-6. ✓ 样本 _samples_docs 15 个：正常9  错配5  损坏1
-7. ✓ 样本 _samples_more 48 个：正常44  错配4
-8. ✓ 样本 real          3 个：正常3
-9. ✓ 文档对账             3 份文档 · 115 格式 / 51 文件 / 9 项自检
-结论：全部通过（9/9）
+5. ✓ 换行符              全部文本文件为 LF
+6. ✓ 样本 _samples      11 个：正常2  空1  缺扩展名1  错配6  损坏1
+7. ✓ 样本 _samples_docs 15 个：正常9  错配5  损坏1
+8. ✓ 样本 _samples_more 48 个：正常44  错配4
+9. ✓ 样本 real          3 个：正常3
+10. ✓ 文档对账            3 份文档 · 115 格式 / 52 文件 / 10 项自检
+结论：全部通过（10/10）
 ```
 
 第 3 项是给启动器上的保险：`.bat` 若混进非 ASCII 字符，cmd 在 65001 代码页下会把半句话当命令执行，
@@ -293,7 +294,7 @@ python -m fileguard scan tests/_samples_more        # 期望 48 个：正常44 /
 推之前的自检：
 
 ```bash
-python -m fileguard selfcheck          # 9 项全过再推
+python -m fileguard selfcheck          # 10 项全过再推
 ```
 
 ## 许可与署名

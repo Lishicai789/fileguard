@@ -132,6 +132,32 @@ def _check_syntax(root: Path) -> Check:
     return Check("语法", True, f"{len(py_files)} 个 .py 均可编译")
 
 
+TEXT_SUFFIX = {".py", ".md", ".txt", ".html", ".json", ".yaml", ".sha256",
+               ".bat", ".sh", ".command"}
+
+
+def _check_eol(root: Path) -> Check:
+    """换行符必须是 LF：CRLF 会让"清单逐字节校验"和 git 仓库对不上。
+
+    查的是 integrity.collect_files() —— 与完整性清单同一份文件集合，
+    所以样本、缓存、第三方大文件自动排除，不会误伤。
+    """
+    from . import integrity
+
+    bad = []
+    for rel, _ in integrity.collect_files(root):
+        p = root / rel
+        if p.suffix.lower() not in TEXT_SUFFIX and p.name not in (".gitignore", ".gitattributes", "LICENSE"):
+            continue
+        if b"\r\n" in p.read_bytes():
+            bad.append(rel)
+    if bad:
+        return Check("换行符", False,
+                     f"{len(bad)} 个文本文件含 CRLF：" + "、".join(bad[:3])
+                     + "（会让清单与仓库字节对不上）")
+    return Check("换行符", True, "全部文本文件为 LF")
+
+
 def _check_docs(root: Path, checks_count: int) -> Check:
     """文档对账：文档里写的数字必须等于代码里的事实。
 
@@ -252,6 +278,7 @@ def run(root: Path, refresh: bool = False) -> Report:
     report.checks.append(_check_gates(root))
     report.checks.append(_check_launchers(root))
     report.checks.append(_check_syntax(root))
+    report.checks.append(_check_eol(root))
 
     exp_path = root / "tests" / "expected.json"
     if exp_path.exists():
