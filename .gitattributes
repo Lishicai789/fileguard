@@ -1,4 +1,4 @@
-"# 全仓库统一 LF：git 的 autocrlf 会把 checkout 变成 CRLF，
+# 全仓库统一 LF：git 的 autocrlf 会把 checkout 变成 CRLF，
 # 那时 .sh 的 shebang 变成 /bin/bash^M、清单逐字节校验全红，而内容明明是对的。
 * text=auto eol=lf
 
