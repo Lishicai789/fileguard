@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from fileguard import integrity  # noqa: E402
 
-VERSION = "0.9"
+VERSION = "0.10"
 EXCLUDE_SUFFIX = {".pub", ".mpp"}          # 第三方样本不进包（见 .gitignore）
 
 

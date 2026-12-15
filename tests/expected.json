@@ -20,7 +20,13 @@
         "noext": 1,
         "corrupt": 1
       },
-      "generator": "make_samples.py"
+      "generator": "make_samples.py",
+      "verdicts_no_deep": {
+        "ok": 3,
+        "empty": 1,
+        "rename": 6,
+        "noext": 1
+      }
     },
     "_samples_docs": {
       "files": 15,

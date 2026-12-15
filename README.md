@@ -51,6 +51,56 @@ python -m fileguard fix D:/图库
 默认递归子目录，但**跳过点开头的隐藏目录**（浏览器缓存、程序内部状态，改名会把软件弄坏）。
 确实要扫就加 `--include-hidden`。
 
+## 装成 WorkBuddy Skill（一次，之后 AI 自动发现）
+
+仓库根自带 `SKILL.md`（可移植版：没有写死路径）。把这整个目录放进 skills 目录即可：
+
+```bash
+git clone <仓库地址> ~/.workbuddy/skills/file-format-check
+# 或：下载/解压后，把文件夹复制到 ~/.workbuddy/skills/file-format-check
+```
+
+之后在会话里说「帮我看看这个文件是什么格式」，AI 会自己读到它，按流程先跑 selfcheck 再 scan。
+- 若你不想放进 skills 目录：设环境变量 `FILEGUARD_HOME=<仓库根>` 也行（SKILL.md 会按它找工具）。
+- Claude Code 等也吃 `SKILL.md` 的客户端：放进它自己的 skills 目录即可（其余步骤同）。
+- 不支持 skill 的客户端：看下面这节，用 MCP。
+
+## 接入 MCP（任何 MCP 客户端）
+
+`python -m fileguard.mcp` 是**零依赖的 stdio MCP 服务器**，暴露 5 个**只读**工具：
+
+| 工具 | 作用 |
+|---|---|
+| `formats` | 列出全部格式家族 / 扩展名 |
+| `explain` | 查某个扩展名的真实身份、合法扩展名、首选改名 |
+| `scan` | 体检一个路径（可选 `deep`、`only`、`limit`、`ext`…） |
+| `fix_plan` | 只出「旧名 → 新名」计划，**不落盘** |
+| `selfcheck` | 跑 11 项自检并返回退出码 |
+
+**它不会替你改名**——真正改名回 CLI，由人选方案并过四道闸。
+
+在客户端的 MCP 配置里加一段（字段名按你用的客户端为准）：
+
+```json
+{
+  "mcpServers": {
+    "fileguard": {
+      "command": "python",
+      "args": ["-m", "fileguard.mcp"],
+      "cwd": "<仓库根>"
+    }
+  }
+}
+```
+
+命令行可以先试：
+
+```bash
+python -m fileguard.mcp --list-tools
+python -m fileguard.mcp --call explain --args '{"name": "png"}'
+python -m fileguard.mcp --call scan --args '{"path": "D:/图库", "only": "mismatch"}'
+```
+
 ## 两种落盘方案，由你来选
 
 预演永远不改任何东西。确认无误后，二选一：
@@ -181,7 +231,7 @@ DWG / DXF / STL / OBJ / GLB / GLTF / FBX / 3DS / PLY / STEP
 ## 自检：一条命令
 
 ```bash
-python -m fileguard selfcheck            # 完整性 + 四道闸门 + 启动器编码 + 四套样本回归
+python -m fileguard selfcheck            # 完整性 + 闸门 + 启动器 + 语法 + 换行符 + 样本 + MCP + 文档对账
 python -m fileguard selfcheck --refresh   # 刚改过源码时：先重建清单再自检
 python -m fileguard selfcheck --json      # 机器可读，给 agent 解析
 ```
@@ -189,17 +239,18 @@ python -m fileguard selfcheck --json      # 机器可读，给 agent 解析
 输出长这样（退出码 `0` 全过 / `1` 有问题 / `2` 环境不全）：
 
 ```
-1. ✓ 完整性              53 个文件一致
+1. ✓ 完整性              55 个文件一致
 2. ✓ 闸门               结论：全部闸门正常
 3. ✓ 启动器              2 个 .bat 纯 ASCII；2 个 sh/command 均 LF+shebang
-4. ✓ 语法               37 个 .py 均可编译
+4. ✓ 语法               39 个 .py 均可编译
 5. ✓ 换行符              全部文本文件为 LF
-6. ✓ 样本 _samples      11 个：正常2  空1  缺扩展名1  错配6  损坏1
+6. ✓ 样本 _samples      11 个：正常3  空1  缺扩展名1  错配6（缺 Pillow：按签名档比对）
 7. ✓ 样本 _samples_docs 15 个：正常9  错配5  损坏1
 8. ✓ 样本 _samples_more 48 个：正常44  错配4
 9. ✓ 样本 real          3 个：正常3
-10. ✓ 文档对账            3 份文档 · 115 格式 / 53 文件 / 10 项自检
-结论：全部通过（10/10）
+10. ✓ MCP              stdio 握手 + 5 个只读工具 + explain(png) 可用
+11. ✓ 文档对账            3 份文档 · 115 格式 / 55 文件 / 11 项自检
+结论：全部通过（11/11）
 ```
 
 第 3 项是给启动器上的保险：`.bat` 若混进非 ASCII 字符，cmd 在 65001 代码页下会把半句话当命令执行，
@@ -241,6 +292,7 @@ python -m fileguard scan tests/_samples_more        # 期望 48 个：正常44 /
 ├─ make_manifest.py        生成清单
 ├─ verify_manifest.py      校验清单（命令行）
 ├─ verify.bat              校验清单（双击，带 pause）
+├─ SKILL.md               可移植版 WorkBuddy Skill（装进 skills 目录即被 AI 自动发现）
 ├─ 本次处理结果.txt        上一轮改动的结果说明（成功/失败/不知道）
 ├─ fileguard.bat           Windows 启动器
 ├─ fileguard/              Python 包本体（包名保持 ASCII）
@@ -252,6 +304,7 @@ python -m fileguard scan tests/_samples_more        # 期望 48 个：正常44 /
 │  ├─ report.py            表格 / JSON / CSV 输出
 │  ├─ integrity.py         完整性清单（生成 / 校验，唯一一份跳过规则）
 │  ├─ selfcheck.py         一条命令跑完所有自检
+│  ├─ mcp.py               MCP 服务器（stdio，零依赖；5 个只读工具）
 │  └─ rules/
 │     ├─ images.py         图片 26
 │     ├─ documents.py      文档 13（PDF/Office/RTF/EPUB/ZIP…）
@@ -294,7 +347,7 @@ python -m fileguard scan tests/_samples_more        # 期望 48 个：正常44 /
 推之前的自检：
 
 ```bash
-python -m fileguard selfcheck          # 10 项全过再推
+python -m fileguard selfcheck          # 11 项全过再推
 ```
 
 ## 许可与署名

@@ -132,6 +132,62 @@ def _check_syntax(root: Path) -> Check:
     return Check("语法", True, f"{len(py_files)} 个 .py 均可编译")
 
 
+MCP_TOOLS = {"formats", "explain", "scan", "fix_plan", "selfcheck"}
+
+
+def _check_mcp(root: Path) -> Check:
+    """MCP 协议冒烟：真起一个子进程，initialize → tools/list → tools/call。
+
+    为什么要有它：客户端只认协议。stdout 多打印一行日志、或者少回一个 id，
+    AI 那边就是"这个工具是死的"——而你在本机用 CLI 测永远看不出来。
+    """
+    import subprocess as sp
+
+    def req(i: int, method: str, params: dict) -> str:
+        return json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params},
+                          ensure_ascii=False)
+
+    payload = "\n".join([
+        req(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": "selfcheck", "version": "1"}}),
+        req(2, "tools/list", {}),
+        req(3, "tools/call", {"name": "explain", "arguments": {"name": "png"}}),
+    ]) + "\n"
+    try:
+        proc = sp.run([sys.executable, "-m", "fileguard.mcp"], cwd=str(root), input=payload,
+                      capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
+    except (OSError, sp.TimeoutExpired) as exc:
+        return Check("MCP", False, f"子进程起不来：{type(exc).__name__}")
+
+    got: dict[int, dict] = {}
+    for ln in proc.stdout.splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            m = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(m, dict) and isinstance(m.get("id"), int):
+            got[m["id"]] = m
+
+    init = got.get(1, {}).get("result", {})
+    if init.get("serverInfo", {}).get("name") != "fileguard":
+        head = (proc.stdout.splitlines() or ["(空)"])[0][:50]
+        return Check("MCP", False, f"initialize 无有效响应（stdout 首行：{head}）")
+    tools = {t.get("name") for t in got.get(2, {}).get("result", {}).get("tools", [])}
+    if not MCP_TOOLS <= tools:
+        return Check("MCP", False, "工具缺：" + "、".join(sorted(MCP_TOOLS - tools)))
+
+    call = got.get(3, {}).get("result", {})
+    body = "".join(c.get("text", "") for c in call.get("content", []))
+    if call.get("isError") or "png" not in body.lower():
+        return Check("MCP", False, f"explain(png) 返回异常：{body[:50] or '(空)'}")
+    if proc.stderr.strip():
+        return Check("MCP", False, f"stdout 干净但 stderr 有杂音：{proc.stderr.strip()[:50]}")
+    return Check("MCP", True, f"stdio 握手 + {len(tools)} 个只读工具 + explain(png) 可用")
+
+
 TEXT_SUFFIX = {".py", ".md", ".txt", ".html", ".json", ".yaml", ".sha256",
                ".bat", ".sh", ".command"}
 
@@ -239,7 +295,17 @@ def _check_suites(root: Path, expected: dict) -> list[Check]:
                 else:
                     checks.append(Check(f"样本 {name}", False, "缺样本（先跑 tests/make_*_samples.py）"))
                 continue
-        findings = core.inspect_many([path], deep=bool(spec.get("deep")))
+        deep = bool(spec.get("deep"))
+        shallow_note = ""
+        if deep:
+            try:
+                import PIL  # noqa: F401
+            except Exception:                          # 无 Pillow：深检本来就跑不了
+                if spec.get("verdicts_no_deep"):
+                    deep = False
+                    spec = {**spec, "verdicts": spec["verdicts_no_deep"]}
+                    shallow_note = "（缺 Pillow：按签名档比对）"
+        findings = core.inspect_many([path], deep=deep)
         # 可选套件：第三方样本没下载时文件数会少，这不是失败，是没装齐
         if spec.get("optional") and len(findings) < spec.get("files", 0):
             checks.append(Check(f"样本 {name}", True,
@@ -250,7 +316,7 @@ def _check_suites(root: Path, expected: dict) -> list[Check]:
         want = {k: v for k, v in spec.get("verdicts", {}).items() if v}
         ok = len(findings) == spec.get("files") and got == want
         if ok:
-            note = f"（{generated} 自动补齐）" if generated else ""
+            note = (f"（{generated} 自动补齐）" if generated else "") + shallow_note
             checks.append(Check(f"样本 {name}", True, f"{len(findings)} 个：{_fmt_tally(got)}{note}"))
         else:
             diff = []
@@ -290,6 +356,8 @@ def run(root: Path, refresh: bool = False) -> Report:
         report.checks.extend(_check_suites(root, expected))
     else:
         report.checks.append(Check("基准", False, "缺 tests/expected.json"))
+
+    report.checks.append(_check_mcp(root))
 
     # 最后一项：文档里的数字与代码对账（含它自己这一项）
     report.checks.append(_check_docs(root, len(report.checks) + 1))
